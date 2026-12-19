@@ -52,6 +52,7 @@ def open_editor(page: Page, base_url: str, tmp_path: Path, pdf: bytes, identity)
     expect(page.locator('.page[data-page-index="0"][data-rendered="true"]')).to_be_visible()
     page.set_input_files("#p12-input", write(tmp_path, "cert.p12", identity.p12))
     page.fill("#password", identity.password)
+    page.click("#check-certificate")
     expect(page.locator("#cert-status.ok")).to_be_visible()
 
 
@@ -93,6 +94,7 @@ def sign_and_download(page: Page) -> bytes:
     expect(page.locator("#sign"), page.locator("#sign-hint").text_content()).to_be_enabled()
     page.click("#sign")
     expect(page.locator("#download")).to_be_visible(timeout=30_000)
+    expect(page.locator("#password")).to_have_value("")
     with page.expect_download() as download:
         page.click("#download")
     return Path(download.value.path()).read_bytes()
@@ -276,6 +278,7 @@ def test_wrong_password_shows_error_and_blocks_signing(page: Page, base_url, tmp
     page.set_input_files("#pdf-input", write(tmp_path, "doc.pdf", blank_pdf(1)))
     page.set_input_files("#p12-input", write(tmp_path, "cert.p12", identity.p12))
     page.fill("#password", P12_PASSWORD + "-wrong")
+    page.click("#check-certificate")
     expect(page.locator("#cert-status.bad")).to_contain_text("wrong password")
     place(page, 0, 200, 200, 595)
     expect(page.locator("#sign")).to_be_disabled()
@@ -444,6 +447,9 @@ def test_certificate_status_matches_state_after_a_check_is_superseded_by_a_faile
     page.goto(base_url)
     page.fill("#password", identity.password)
     page.set_input_files("#p12-input", write(tmp_path, "good.p12", identity.p12))
+    page.wait_for_timeout(500)
+    assert page.evaluate("window.__certCalls") == 0
+    page.click("#check-certificate")
     page.wait_for_function("() => window.__certCalls === 1")  # check A is now pending
     page.set_input_files("#p12-input", write(tmp_path, "unreadable.p12", b"x"))
     page.wait_for_timeout(2500)  # check A has resolved by now

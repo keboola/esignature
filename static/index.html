@@ -76,6 +76,8 @@
             <span>Password</span>
             <input type="password" id="password" autocomplete="off" spellcheck="false">
           </label>
+          <button type="button" class="button secondary block" id="check-certificate" disabled>Check certificate</button>
+          <p class="muted small">Local P12 mode sends the key file and password to this Mac. For Keychain and Touch ID use ePodpisy.app. Credentials clear after signing or 5 minutes idle.</p>
           <div class="cert-status" id="cert-status" aria-live="polite" hidden>
             <div class="cert-name" id="cert-name"></div>
             <div class="muted small" id="cert-details"></div>

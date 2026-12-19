@@ -210,6 +210,7 @@ async function openPdf(file) {
 }
 
 async function openP12(file) {
+  if (app.p12) forgetCertificate();
   const seq = ++app.p12Seq;
   app.p12 = null;
   els.p12Name.textContent = file ? file.name : "No file chosen";
@@ -236,7 +237,30 @@ function showError(message) {
 
 // --- Certificate ---------------------------------------------------------------------------------
 
-let certTimer = null;
+let idleTimer;
+function forgetCertificate() {
+  clearTimeout(idleTimer);
+  els.password.value = "";
+  if (app.p12) new Uint8Array(app.p12.bytes).fill(0);
+  app.p12 = null;
+  app.p12Seq++;
+  app.certSeq++;
+  app.cert = null;
+  app.certChecking = false;
+  app.certError = null;
+  els.p12Name.textContent = "No file chosen";
+  render();
+}
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  if (app.p12 || els.password.value) idleTimer = setTimeout(forgetCertificate, 300000);
+}
+
+window.addEventListener("pagehide", forgetCertificate);
+for (const event of ["pointerdown", "keydown", "wheel"]) {
+  window.addEventListener(event, resetIdleTimer, { passive: true });
+}
 
 function certificateChanged() {
   app.cert = null;
@@ -246,11 +270,11 @@ function certificateChanged() {
   app.certChecking = false;
   app.certSeq += 1;
   changed();
-  clearTimeout(certTimer);
-  if (app.p12) certTimer = setTimeout(runCertificateCheck, 350);
+  resetIdleTimer();
 }
 
 async function runCertificateCheck() {
+  if (!app.p12 || app.certChecking || app.signing) return;
   const seq = ++app.certSeq;
   app.certChecking = true;
   render();
@@ -633,7 +657,7 @@ function signBlocker(initials) {
   if (!app.pdf || !state.pageSizes.length) return "Choose a PDF document.";
   if (!app.p12) return "Choose your P12 / PFX certificate.";
   if (app.certChecking) return "Checking the certificate…";
-  if (!app.cert) return app.certError ? "Fix the certificate or password." : "Checking the certificate…";
+  if (!app.cert) return app.certError ? "Fix the certificate or password." : "Click Check certificate.";
   if (app.blockedMessage) return `${app.blockedMessage} Choose another document to sign.`;
   // Say exactly what is wrong: the initials settings may be scrolled out of view.
   if (state.initials.enabled && (initials.error || initials.misfit.length)) return initials.messages.join(" ");
@@ -650,6 +674,7 @@ function render() {
   els.addSignature.disabled = !hasDoc;
   els.zoomIn.disabled = els.zoomOut.disabled = els.zoomLabel.disabled = !hasDoc;
   els.zoomLabel.textContent = `${Math.round(viewer.scale * 100)}%`;
+  $("check-certificate").disabled = !app.p12 || app.certChecking || app.signing;
   renderCertificate();
   const initials = renderInitials();
   renderMarks();
@@ -776,6 +801,7 @@ async function sign() {
     els.download.href = app.resultUrl;
     els.download.download = signedName(pdfName);
     els.download.hidden = false;
+    forgetCertificate();
   } catch (error) {
     if (seq !== app.signSeq) {
       app.staleNotice = "The document or settings changed while signing. Sign again to get an up-to-date file.";
@@ -839,6 +865,10 @@ els.p12Input.addEventListener("change", () => {
   openP12(file);
 });
 els.password.addEventListener("input", certificateChanged);
+$("check-certificate").addEventListener("click", runCertificateCheck);
+els.password.addEventListener("keydown", event => {
+  if (event.key === "Enter") runCertificateCheck();
+});
 
 els.addSignature.addEventListener("click", () => setPlacing(!app.placing));
 els.placeCancel.addEventListener("click", () => setPlacing(false));

@@ -1,0 +1,11 @@
+(version 1)
+(deny default)
+(import "dyld-support.sb")
+(allow process-exec (literal (param "PYTHON")))
+(allow file-read* file-map-executable
+    (subpath (param "ROOT")) (subpath "/System") (subpath "/usr/lib")
+    (subpath "/private/var/db/timezone") (literal "/dev/null")
+    (literal "/dev/urandom") (literal "/dev/random"))
+(allow file-read-metadata)
+(allow sysctl-read)
+(allow mach-lookup (global-name "com.apple.system.logger"))

@@ -23,7 +23,6 @@ import asyncio
 import io
 import logging
 import re
-import traceback
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -254,6 +253,9 @@ def validate_certificate(signer: signers.SimpleSigner) -> None:
         CertificateValidationError: If validation fails
     """
     cert = signer.signing_cert
+    usage = cert.key_usage_value
+    if usage is not None and not {"digital_signature", "non_repudiation"}.intersection(usage.native):
+        raise CertificateValidationError("Certificate key usage does not permit signing.")
     now = datetime.now(timezone.utc)
 
     not_after = cert.not_valid_after
@@ -1423,6 +1425,9 @@ def sign_pdf_multiple(
     max_existing_signatures: int = DEFAULT_MAX_EXISTING_SIGNATURES,
     max_revisions: int = DEFAULT_MAX_REVISIONS,
     timestamp_config: Optional[TimestampConfig] = None,
+    *,
+    external_signer: Optional[signers.ExternalSigner] = None,
+    appearance_png: Optional[bytes] = None,
 ) -> bytes:
     """
     Sign a PDF document with visible signatures and initials.
@@ -1460,7 +1465,7 @@ def sign_pdf_multiple(
             machine-readable ``code`` (CODE_*).
     """
     try:
-        signer = load_signer_from_p12(p12_bytes, p12_password)
+        signer = external_signer or load_signer_from_p12(p12_bytes, p12_password)
         validate_certificate(signer)
         signer_name = sanitize_signer_name(get_signer_name_from_signer(signer))
         cert_info = get_certificate_info(signer)
@@ -1498,7 +1503,12 @@ def sign_pdf_multiple(
         finally:
             doc.close()
 
-        mark_doc = _build_signature_mark(signer_name, signed_at)
+        if appearance_png is None:
+            mark_doc = _build_signature_mark(signer_name, signed_at)
+        else:
+            mark_doc = pymupdf.open()
+            page = mark_doc.new_page(width=150, height=50)
+            page.insert_image(page.rect, stream=appearance_png)
         try:
             mark_pdf = mark_doc.tobytes()  # the separate mark document, never the input
         finally:
@@ -1520,12 +1530,14 @@ def sign_pdf_multiple(
             raise
         if classification.signed:
             _post_check(output, original, existing, names)
+        elif external_signer is not None:
+            _post_check(output, base, [], names)
         return output
 
     except (SigningError, PlacementError):
         raise
     except Exception as e:  # noqa: BLE001 - single top-level boundary: never leak internals
-        _log_unexpected_error(e, p12_password)
+        logger.error("Signing failed unexpectedly: %s", type(e).__name__)
         raise SigningError(
             "Signing failed because of an unexpected problem with the PDF or the certificate."
         ) from e
@@ -1542,11 +1554,3 @@ def _check_requested_timestamps(output, names, policy):
         timestamp = timestamp_details(sig, policy)
         if timestamp["status"] != "valid" or timestamp["certificate_trust"]["status"] != "trusted":
             raise SigningError("The requested trusted timestamp could not be verified.")
-
-
-def _log_unexpected_error(error: BaseException, p12_password: str) -> None:
-    """Log an unexpected error with traceback, with the P12 password masked out."""
-    details = "".join(traceback.format_exception(error))
-    if p12_password:
-        details = details.replace(p12_password, "***")
-    logger.error("Signing failed unexpectedly:\n%s", details)

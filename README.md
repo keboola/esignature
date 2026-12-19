@@ -2,6 +2,14 @@
 
 Sign PDF documents with your own P12/PFX certificate, on your own computer.
 
+For the native macOS app with Keychain, Touch ID and signature profiles, see
+[macOS setup and security notes](macOS/README.md). The web version below is a separate legacy
+workflow. Only the native app keeps the signing key out of the PDF process.
+In macOS 0.3 the one-time P12 flow works with Touch ID. Direct Keychain signing
+remains unfinished. See the [outstanding work](macOS/README.md#co-zbývá).
+
+## Web editor
+
 eSignature is a small local web app: a PDF-viewer-like editor where you place visible signatures
 and initials on the pages, and a signer that adds cryptographically valid PDF signatures
 (via pyHanko) behind those marks. The app listens on `127.0.0.1` only, and the document and
@@ -90,7 +98,9 @@ LT or LTA signatures or establish historical long-term validation.
    option. An unknown or unchecked result is not a successful check. The online option contacts
    the configured CRL services.
 2. **Certificate** – choose your `.p12`/`.pfx` file and type its password (leave it empty if the
-   certificate has none). The app checks it and shows the name, issuer and validity.
+   certificate has none). Click **Check certificate**. The browser sends the P12 and password to
+   the local service at this step and when signing. The editor clears them after successful signing
+   or five minutes of inactivity. This cannot guarantee erasure from memory.
 3. **Options** – add a protocol page, lock the PDF, and optionally request a timestamp. The
    timestamp service receives a digest of the signed data, not the PDF. A requested timestamp
    must succeed for signing to complete.
