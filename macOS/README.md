@@ -1,6 +1,9 @@
 # ePodpisy pro macOS
 
-## Stav verze 0.3 k 19. 12. 2026
+## Stav verze 0.3.1 k 19. 12. 2026
+
+Verze 0.3.1 vynechává webový server a jeho závislost OpenTelemetry z nativního balíčku.
+Samostatný webový editor používá opravené opentelemetry-api 1.45.2 (CVE-2026-126360).
 
 **Přímé podepisování z Klíčenky zatím není dokončené.** Uživatel potvrdil úspěšný
 podpis přes **Podepsat z P12…** s heslem a Touch ID. Při přímém podpisu Touch ID
@@ -83,7 +86,7 @@ všech kopií z paměti systému nelze zaručit. Tato možnost nemění přístu
 ## Sestavení z kořene repozitáře
 
 Vyžaduje Xcode, uv a Mac s Touch ID. Při prvním sestavení se stáhne Python a balíčky podle
-uv.lock. Výsledný balíček obsahuje vlastní runtime. Při změně závislostí použijte čistý build.
+uv.lock. Výsledný balíček obsahuje vlastní runtime. Při každém sestavení se balíčky synchronizují podle uv.lock.
 
 ```sh
 bash macOS/build.sh
